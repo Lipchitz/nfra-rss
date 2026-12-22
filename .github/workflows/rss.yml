@@ -1,0 +1,38 @@
+name: Update NFRA RSS Feed
+
+on:
+  schedule:
+    # 每天北京时间 00:00 (UTC 16:00) 运行一次
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-rss:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+
+      - name: Run RSS scraper
+        run: python scraper.py
+
+      - name: Commit and push updated RSS
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/rss.xml
+          git diff --staged --quiet || git commit -m "Update RSS feed"
+          git push
