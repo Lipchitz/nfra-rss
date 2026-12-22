@@ -1,11 +1,16 @@
-# 国家金融监督管理总局（山东 / 青岛）RSS 自动生成
+# 国家金融监督管理总局（山东 / 青岛）行政许可 RSS
 
-## 使用步骤
-1. 在 GitHub 上新建一个公开仓库（例如 `nfra-rss`）。
-2. 将本目录下的所有文件推送到该仓库的 `main` 分支。
-3. 打开仓库的 **Settings -> Pages**：
-   - **Source** 选择 `Deploy from a branch`
-   - **Branch** 选择 `main`，目录选择 `/docs`，点击 **Save**。
-4. 打开仓库的 **Actions** 标签页，手动点击一次 **Update NFRA RSS Feed -> Run workflow** 测试运行。
-5. 之后每天**北京时间 00:00** 会自动抓取两个页面及每篇文章的全文，并更新到：
-   `https://<你的GitHub用户名>.github.io/<仓库名>/rss.xml`
+自动抓取国家金融监督管理总局山东监管局、青岛监管局的行政许可批复
+（监管局本级 / 监管分局本级 / 监管支局本级），生成带全文的 RSS 订阅源。
+
+- 订阅地址：https://lipchitz.github.io/nfra-rss/rss.xml
+- 更新频率：每天北京时间 00:00 由 GitHub Actions 自动运行 `scraper.py`
+- 数据来源：总局官网公开 JSON 接口
+  （`cbircweb/DocInfo/SelectDocByItemIdAndChild` 列表 +
+  `cbircweb/static/doc/{docId}/getDocById` 全文），纯标准库实现，无第三方依赖
+
+## 部署
+
+1. 仓库 Settings -> Pages：Source 选 `Deploy from a branch`，
+   Branch 选 `main`、目录选 `/docs`，保存。
+2. Actions 标签页手动运行一次 `Update NFRA RSS Feed` 验证。
