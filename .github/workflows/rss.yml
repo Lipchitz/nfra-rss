@@ -22,13 +22,17 @@ jobs:
       # actions/checkout cannot fetch (client sha1 / server sha256
       # mismatch). Fetch the script and commit the feed through the
       # GitHub API instead of git.
-      - name: Fetch scraper
+      - name: Fetch scrapers
         run: |
           curl -fsSL -o scraper.py \
             https://raw.githubusercontent.com/${{ github.repository }}/main/scraper.py
+          curl -fsSL -o macro_scraper.py \
+            https://raw.githubusercontent.com/${{ github.repository }}/main/macro_scraper.py
 
-      - name: Run RSS scraper
-        run: python scraper.py
+      - name: Run RSS scrapers
+        run: |
+          python scraper.py
+          python macro_scraper.py
 
       - name: Commit updated RSS via API
         env:
@@ -39,7 +43,6 @@ jobs:
 
           repo = os.environ["GITHUB_REPOSITORY"]
           token = os.environ["GH_TOKEN"]
-          api = f"https://api.github.com/repos/{repo}/contents/docs/rss.xml"
           headers = {
               "Authorization": f"Bearer {token}",
               "Accept": "application/vnd.github+json",
@@ -56,17 +59,25 @@ jobs:
               with urllib.request.urlopen(req) as resp:
                   return json.load(resp)
 
-          new_content = open("docs/rss.xml", "rb").read()
-          current = call("GET", api + "?ref=main")
-          old_content = base64.b64decode(current["content"])
-          if old_content == new_content:
-              print("Feed unchanged, nothing to commit.")
-          else:
-              result = call("PUT", api, {
-                  "message": "Update RSS feed",
+          for path in ("docs/rss.xml", "docs/macro.xml"):
+              api = f"https://api.github.com/repos/{repo}/contents/{path}"
+              new_content = open(path, "rb").read()
+              try:
+                  current = call("GET", api + "?ref=main")
+                  sha = current["sha"]
+                  old_content = base64.b64decode(current["content"])
+              except Exception:
+                  sha, old_content = None, None
+              if old_content == new_content:
+                  print(path, "unchanged, nothing to commit.")
+                  continue
+              payload = {
+                  "message": f"Update {path}",
                   "content": base64.b64encode(new_content).decode(),
-                  "sha": current["sha"],
                   "branch": "main",
-              })
-              print("Committed:", result["commit"]["sha"])
+              }
+              if sha:
+                  payload["sha"] = sha
+              result = call("PUT", api, payload)
+              print(path, "committed:", result["commit"]["sha"])
           PY
