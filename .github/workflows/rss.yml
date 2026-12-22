@@ -21,11 +21,6 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          playwright install chromium
-
       - name: Run RSS scraper
         run: python scraper.py
 
