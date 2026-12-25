@@ -6,6 +6,7 @@ Sources (all public, static HTML / JSON, standard library only):
 - 财政部 政策发布 (m.mof.gov.cn/zcfb, GBK-encoded pages)
 - 交通运输部 规章 / 行政规范性文件 / 其他政策性文件 (xxgk.mot.gov.cn)
 - 中国政府网 最新政策 (gov.cn/zhengce/zuixin/ZUIXINZHENGCE.json)
+- 工业和信息化部 政策文件库·文件发布 (miit.gov.cn search-front-server API, cateid=196)
 """
 
 import html
@@ -168,6 +169,44 @@ def scrape_gov() -> list:
     return items
 
 
+def scrape_miit() -> list:
+    """工信部政策文件库 (文件发布) via its public search API."""
+    params = {
+        "websiteid": "110000000000000", "scope": "basic", "q": "",
+        "pg": str(MAX_PER_COLUMN), "cateid": "196",
+        "pos": "title_text,infocontent,titlepy",
+        "_cus_eq_typename": "", "_cus_eq_publishgroupname": "",
+        "_cus_eq_themename": "", "begin": "", "end": "",
+        "dateField": "deploytime",
+        "selectFields": "title,deploytime,url,columnname,typename",
+        "group": "distinct", "level": "6",
+        "sortFields": '[{"name":"deploytime","type":"desc"}]', "p": "1",
+    }
+    url = ("https://www.miit.gov.cn/search-front-server/api/search/info?"
+           + urllib.parse.urlencode(params))
+    print(f"Fetching 工信部·文件发布: {url}")
+    data = json.loads(fetch(url))
+    results = data["data"]["searchResult"]["dataResults"] or []
+    items = []
+    for row in results:
+        group = row.get("groupData") or []
+        if not group:
+            continue
+        d = group[0].get("data", {})
+        title = clean_title(d.get("title", ""))
+        link = urllib.parse.urljoin("https://www.miit.gov.cn", d.get("url", ""))
+        try:
+            date = datetime.fromtimestamp(
+                int(d["deploytime"]) / 1000, tz=TZ_CN)
+        except (KeyError, ValueError, TypeError):
+            continue
+        if title and link:
+            items.append({"label": "工信部·文件发布", "title": title,
+                          "url": link, "date": date, "encoding": "utf-8"})
+    print(f"  got {len(items)} items")
+    return items
+
+
 def add_full_text(item: dict) -> None:
     try:
         text = html_to_text(fetch(item["url"], item["encoding"]))
@@ -188,9 +227,9 @@ def build_rss(items: list, output_path: str) -> None:
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">',
         "<channel>",
-        "<title>宏观政策新闻源（发改委 / 财政部 / 交通运输部 / 中国政府网）</title>",
+        "<title>宏观政策新闻源（发改委 / 财政部 / 交通运输部 / 工信部 / 中国政府网）</title>",
         "<link>https://www.gov.cn/zhengce/zuixin/</link>",
-        "<description>自动抓取发改委、财政部、交通运输部政策栏目与中国政府网最新政策，包含全文</description>",
+        "<description>自动抓取发改委、财政部、交通运输部、工信部政策栏目与中国政府网最新政策，包含全文</description>",
         "<language>zh-CN</language>",
         f"<lastBuildDate>{now}</lastBuildDate>",
     ]
@@ -221,6 +260,10 @@ def main() -> int:
             all_items.extend(scrape_html_source(label, url, encoding))
         except Exception as e:
             print(f"Error scraping {label}: {e}", file=sys.stderr)
+    try:
+        all_items.extend(scrape_miit())
+    except Exception as e:
+        print(f"Error scraping 工信部: {e}", file=sys.stderr)
     try:
         all_items.extend(scrape_gov())
     except Exception as e:
